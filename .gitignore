@@ -1,0 +1,11 @@
+node_modules/
+.shelfwise-private/
+.local/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+dist/
+.playwright-cli/
+output/playwright/

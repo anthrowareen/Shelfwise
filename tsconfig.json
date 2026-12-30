@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [
+      "node",
+      "multer"
+    ],
+    "esModuleInterop": true
+  },
+  "include": [
+    "apps/api/**/*.ts",
+    "packages/**/*.ts"
+  ]
+}

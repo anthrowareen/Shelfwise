@@ -1,0 +1,1451 @@
+// Shelfwise | all | Diagram model only. Run the SQL migrations to create the physical schema.
+
+// Defaults, partial indexes, triggers and CHECK rules are defined in the migration and dictionary.
+
+Project shelfwise_all {
+  database_type: 'PostgreSQL'
+}
+
+Table file_assets [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  object_key text [not null, unique]
+  original_name text [not null]
+  content_type text [not null]
+  size_bytes bigint [not null]
+  checksum text [not null]
+  original_id integer
+  uploaded_at timestamptz [not null]
+  uploaded_by integer
+  Note: 'Metadata for a private object, original or derived image.'
+}
+
+Table store_profiles [headercolor: #205849] {
+  id integer [pk, not null]
+  name_en text [not null]
+  name_km text [not null]
+  address text
+  contact text
+  business_hours text
+  timezone text [not null]
+  default_locale text [not null]
+  logo_id integer
+  receipt_header text
+  receipt_footer text
+  trading_started_at timestamptz
+  Note: 'Singleton business profile and opening inventory cut-off.'
+}
+
+Table employees [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  employee_code text [not null, unique]
+  display_name text [not null]
+  phone text
+  email text
+  locale text [not null]
+  is_active boolean [not null]
+  created_at timestamptz [not null]
+  Note: 'Attributable staff members including physical count helpers.'
+}
+
+Table staff_accounts [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  employee_id integer [not null, unique]
+  username text [not null]
+  role text [not null]
+  status text [not null]
+  created_at timestamptz [not null]
+  Note: 'Optional individual identity and one fixed role. Credentials are deferred.'
+}
+
+Table exchange_rates [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  khr_per_usd numeric(16,6) [not null]
+  set_by integer [not null]
+  effective_at timestamptz [not null]
+  ended_at timestamptz
+  Note: 'Historical KHR per USD rate. Record the rate actually used on transactions.'
+}
+
+Table business_records [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  reference text [not null, unique]
+  kind text [not null]
+  created_by integer [not null]
+  created_at timestamptz [not null]
+  version integer [not null]
+  Note: 'Durable document identity shared by approvals, evidence and audit events.'
+}
+
+Table attachments [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null]
+  file_id integer [not null]
+  purpose text [not null]
+  linked_by integer [not null]
+  linked_at timestamptz [not null]
+  indexes {
+    (record_id, file_id, purpose) [unique]
+  }
+  Note: 'A document can retain multiple files and uses for each file.'
+}
+
+Table approval_requests [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null]
+  record_version integer [not null]
+  action text [not null]
+  requested_by integer [not null]
+  reason text [not null]
+  snapshot jsonb [not null]
+  submitted_at timestamptz [not null]
+  expires_at timestamptz
+  state text [not null]
+  indexes {
+    (id, record_id) [unique]
+    (record_id, record_version, action) [unique]
+  }
+  Note: 'One immutable proposal snapshot per subject version and action.'
+}
+
+Table review_decisions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  request_id integer [not null, unique]
+  reviewer_id integer [not null]
+  outcome text [not null]
+  reason text
+  decided_at timestamptz [not null]
+  Note: 'A single final review on the exact submitted proposal.'
+}
+
+Table executions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  request_id integer [not null, unique]
+  performed_by integer [not null]
+  execution_key text [not null, unique]
+  executed_at timestamptz [not null]
+  Note: 'Successful approved operation. A batch may have multiple resulting lines.'
+}
+
+Table audit_events [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer
+  actor_id integer
+  role_at_action text
+  action text [not null]
+  target_type text [not null]
+  target_key text [not null]
+  before_state jsonb
+  after_state jsonb
+  reason text
+  logged_at timestamptz [not null]
+  Note: 'Append-only facts for staff or system actions, including failed attempts.'
+}
+
+Table notifications [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  event_key text [not null, unique]
+  record_id integer
+  category text [not null]
+  priority text [not null]
+  message_key text [not null]
+  arguments jsonb [not null]
+  created_at timestamptz [not null]
+  Note: 'Durable messages keyed by event, including stock state transitions.'
+}
+
+Table notification_recipients [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  notification_id integer [not null]
+  employee_id integer [not null]
+  read_at timestamptz
+  indexes {
+    (notification_id, employee_id) [unique]
+  }
+  Note: 'Independent employee read state for each notification.'
+}
+
+Table categories [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  name text [not null]
+  is_active boolean [not null]
+  Note: 'One primary grouping per edition.'
+}
+
+Table authors [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  name text [not null]
+  is_active boolean [not null]
+  Note: 'Author identity. Names can coincide.'
+}
+
+Table publishers [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  name text [not null]
+  is_active boolean [not null]
+  Note: 'Optional publishing organization.'
+}
+
+Table book_languages [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  name text [not null]
+  is_active boolean [not null]
+  code text [not null, unique]
+  Note: 'Publication language independent of the interface.'
+}
+
+Table location_labels [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  name text [not null]
+  is_active boolean [not null]
+  area text [not null]
+  indexes {
+    (area, name) [unique]
+  }
+  Note: 'Shelf or storage search hint without a live quantity.'
+}
+
+Table book_editions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  book_code text [not null, unique]
+  title text [not null]
+  isbn text [unique]
+  category_id integer [not null]
+  language_id integer [not null]
+  publisher_id integer
+  edition_label text
+  book_format text
+  publication_year smallint
+  description text
+  cover_id integer
+  shelf_label_id integer
+  storage_label_id integer
+  minimum_qty integer [not null]
+  status text [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  Note: 'One stock identity per separately sold edition, format and language.'
+}
+
+Table edition_authors [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  edition_id integer [not null]
+  author_id integer [not null]
+  credit_order integer [not null]
+  indexes {
+    (edition_id, author_id) [unique]
+    (edition_id, credit_order) [unique]
+  }
+  Note: 'Many-to-many authorship with display order.'
+}
+
+Table price_changes [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  edition_id integer [not null]
+  proposed_usd numeric(16,2) [not null]
+  reason text [not null]
+  below_cost_confirmed boolean [not null]
+  state text [not null]
+  Note: 'Proposed or direct selling price change with a reason.'
+}
+
+Table selling_prices [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  edition_id integer [not null]
+  source_id integer [not null]
+  price_usd numeric(16,2) [not null]
+  approved_by integer [not null]
+  effective_at timestamptz [not null]
+  ended_at timestamptz
+  indexes {
+    (edition_id, effective_at) [unique]
+  }
+  Note: 'Approved USD price history, at most one current version per edition.'
+}
+
+Table import_batches [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  batch_ref text [not null, unique]
+  created_by integer [not null]
+  setup_date date [not null]
+  created_at timestamptz [not null]
+  Note: 'Logical opening workbook submission across successive corrections.'
+}
+
+Table import_versions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  batch_id integer [not null]
+  revision integer [not null]
+  file_id integer [not null]
+  preview_digest text [not null]
+  state text [not null]
+  below_cost_confirmed boolean [not null]
+  summary jsonb
+  indexes {
+    (batch_id, revision) [unique]
+  }
+  Note: 'File and validated preview bound to an exact approval target.'
+}
+
+Table import_rows [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  version_id integer [not null]
+  row_no integer [not null]
+  raw_cells jsonb [not null]
+  validated_values jsonb
+  indexes {
+    (id, version_id) [unique]
+    (version_id, row_no) [unique]
+  }
+  Note: 'Staged workbook cells may be invalid until the whole version passes.'
+}
+
+Table validation_issues [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  version_id integer [not null]
+  row_id integer
+  field_name text
+  input_value text
+  severity text [not null]
+  message text [not null]
+  suggestion text
+  Note: 'Version or row level issue with repair advice.'
+}
+
+Table opening_entries [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null]
+  row_id integer [unique]
+  edition_id integer [not null, unique]
+  quantity integer [not null]
+  unit_cost numeric(20,8) [not null]
+  authorized_by integer [not null]
+  entered_at timestamptz [not null]
+  Note: 'One initial declaration per edition, either manual or imported.'
+}
+
+Table suppliers [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  supplier_code text [not null, unique]
+  name text [not null]
+  contacts text
+  address text
+  notes text
+  is_active boolean [not null]
+  Note: 'Sourcing organization with a permanent supplier code.'
+}
+
+Table supplier_editions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  supplier_id integer [not null]
+  edition_id integer [not null]
+  supplier_sku text
+  is_active boolean [not null]
+  indexes {
+    (supplier_id, edition_id) [unique]
+  }
+  Note: 'Available sourcing links independent of order history.'
+}
+
+Table purchase_orders [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  supplier_id integer [not null]
+  state text [not null]
+  authorized_by integer
+  ordered_at timestamptz
+  quote_rate_id integer
+  quote_khr numeric(18,0)
+  indexes {
+    (id, supplier_id) [unique]
+  }
+  Note: 'One supplier per order. Approval snapshots preserve amended terms.'
+}
+
+Table order_lines [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  order_id integer [not null]
+  edition_id integer [not null]
+  quantity integer [not null]
+  unit_cost numeric(20,8) [not null]
+  indexes {
+    (id, order_id) [unique]
+    (order_id, edition_id) [unique]
+  }
+  Note: 'Authorized quantities and USD costs by edition.'
+}
+
+Table order_closures [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null]
+  order_line_id integer [not null]
+  quantity integer [not null]
+  reason text [not null]
+  authorized_by integer [not null]
+  closed_at timestamptz [not null]
+  indexes {
+    (record_id, order_line_id) [unique]
+  }
+  Note: 'Authorized reduction in outstanding units without stock movement.'
+}
+
+Table supplier_invoices [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  supplier_id integer [not null]
+  invoice_no text [not null]
+  invoice_date date [not null]
+  file_id integer
+  indexes {
+    (id, supplier_id) [unique]
+    (supplier_id, invoice_no) [unique]
+  }
+  Note: 'Invoice evidence shared by receipts. No supplier settlement implied.'
+}
+
+Table goods_receipts [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  supplier_id integer [not null]
+  order_id integer [not null]
+  invoice_id integer [not null]
+  delivery_ref text [not null]
+  received_by integer [not null]
+  received_at timestamptz [not null]
+  indexes {
+    (id, order_id) [unique]
+    (supplier_id, delivery_ref) [unique]
+  }
+  Note: 'Distinct delivery references allow partial and replacement deliveries.'
+}
+
+Table receipt_lines [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  receipt_id integer [not null]
+  order_id integer [not null]
+  order_line_id integer [not null]
+  delivered integer [not null]
+  accepted integer [not null]
+  rejected integer [not null]
+  unit_cost numeric(20,8) [not null]
+  rejection_reason text
+  indexes {
+    (receipt_id, order_line_id) [unique]
+  }
+  Note: 'Inspected quantities for one authorized order line within a delivery.'
+}
+
+Table rejection_actions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  receipt_line_id integer [not null]
+  outcome text [not null]
+  replacement_line_id integer
+  quantity integer [not null]
+  notes text
+  actor_id integer [not null]
+  recorded_at timestamptz [not null]
+  Note: 'Follow-up history on refused units, separate from internal loss.'
+}
+
+Table supplier_returns [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  supplier_id integer [not null]
+  state text [not null]
+  authorized_by integer
+  reason text [not null]
+  Note: 'Supplier return document and its authorization lifecycle.'
+}
+
+Table supplier_return_lines [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  return_id integer [not null]
+  receipt_line_id integer [not null]
+  origin text [not null]
+  quantity integer [not null]
+  damage_case_id integer
+  indexes {
+    (return_id, receipt_line_id, origin) [unique]
+  }
+  Note: 'Physical return source. Only previously accepted, undeducted units affect stock.'
+}
+
+Table count_sessions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  name text [not null]
+  scope text [not null]
+  state text [not null]
+  planned_at timestamptz
+  started_at timestamptz
+  released_at timestamptz
+  ended_at timestamptz
+  reviewer_id integer
+  notes text
+  cancel_reason text
+  Note: 'Full count scope and pause. Unresolved review prevents another full session.'
+}
+
+Table count_participants [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  session_id integer [not null]
+  employee_id integer
+  helper_name text
+  duty text [not null]
+  assigned_by integer [not null]
+  assigned_at timestamptz [not null]
+  ended_at timestamptz
+  Note: 'Operator history and helpers. Only one open operator interval.'
+}
+
+Table count_lines [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  session_id integer [not null]
+  edition_id integer [not null]
+  expected_qty integer [not null]
+  held_qty integer [not null]
+  book_code text [not null]
+  title text [not null]
+  shelf_label text
+  storage_label text
+  balance_version bigint [not null]
+  snapshot_at timestamptz [not null]
+  indexes {
+    (id, edition_id) [unique]
+    (id, session_id) [unique]
+    (session_id, edition_id) [unique]
+  }
+  Note: 'Immutable snapshot per edition with separate held and expected free units.'
+}
+
+Table count_passes [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  session_id integer [not null]
+  pass_no integer [not null]
+  started_at timestamptz [not null]
+  submitted_at timestamptz
+  submitted_by integer
+  indexes {
+    (id, session_id) [unique]
+    (session_id, pass_no) [unique]
+  }
+  Note: 'A first pass or subsequent blind recount within a count.'
+}
+
+Table count_entries [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  session_id integer [not null]
+  line_id integer [not null]
+  pass_id integer [not null]
+  revision integer [not null]
+  shelf_qty integer
+  storage_qty integer
+  physical_qty bigint
+  entered_by integer [not null]
+  physical_counter text
+  saved_at timestamptz [not null]
+  indexes {
+    (id, line_id) [unique]
+    (line_id, pass_id, revision) [unique]
+  }
+  Note: 'Append-only autosave revisions. A null observation is different from zero.'
+}
+
+Table discrepancies [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  line_id integer [not null, unique]
+  first_entry_id integer [not null]
+  verified_entry_id integer
+  state text [not null]
+  resolved_by integer
+  resolution text
+  resolved_at timestamptz
+  Note: 'One historical variance case per count line, including resolved recounts.'
+}
+
+Table investigations [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null]
+  edition_id integer [not null]
+  discrepancy_id integer
+  finding text [not null]
+  notes text [not null]
+  actor_id integer [not null]
+  recorded_at timestamptz [not null]
+  correction_id integer
+  Note: 'Repeat findings for a count case or a stand-alone book investigation.'
+}
+
+Table sale_restrictions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  edition_id integer [not null]
+  discrepancy_id integer [not null, unique]
+  started_at timestamptz [not null]
+  lifted_at timestamptz
+  lifted_by integer
+  Note: 'Title-level sales block linked to a verified shortage.'
+}
+
+Table damage_incidents [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  description text [not null]
+  occurred_at timestamptz [not null]
+  Note: 'Group related reports for quantity and carrying-cost limits.'
+}
+
+Table inventory_cases [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  edition_id integer [not null]
+  kind text [not null]
+  delta integer [not null]
+  unit_cost numeric(20,8) [not null]
+  incident_id integer
+  original_case_id integer
+  discrepancy_id integer
+  source_receipt_line_id integer
+  reason text [not null]
+  description text [not null]
+  discovery_location text
+  item_condition text
+  reported_by integer [not null]
+  occurred_at timestamptz [not null]
+  reported_at timestamptz [not null]
+  state text [not null]
+  authorized_by integer
+  indexes {
+    (id, edition_id) [unique]
+  }
+  Note: 'One edition per damage, loss, recovery, restoration or adjustment case.'
+}
+
+Table damage_dispositions [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  case_id integer [not null]
+  action text [not null]
+  quantity integer [not null]
+  reason text [not null]
+  actor_id integer [not null]
+  recorded_at timestamptz [not null]
+  Note: 'Inspection and physical handling after damage. Disposal never reposts loss.'
+}
+
+Table stock_holds [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  case_id integer [not null, unique]
+  edition_id integer [not null]
+  quantity integer [not null]
+  state text [not null]
+  placed_at timestamptz [not null]
+  ended_at timestamptz
+  ended_by integer
+  Note: 'One damage reservation per report with one terminal release or consumption.'
+}
+
+Table stock_balances [headercolor: #205849] {
+  id integer [pk, not null]
+  posted_qty integer [not null]
+  held_qty integer [not null]
+  free_qty integer
+  average_cost numeric(20,8) [not null]
+  version bigint [not null]
+  updated_at timestamptz [not null]
+  Note: 'Projection maintained by triggers. One row is created for each edition.'
+}
+
+Table stock_movements [headercolor: #205849] {
+  id integer [pk, increment, not null]
+  edition_id integer [not null]
+  opening_id integer [unique]
+  receipt_line_id integer [unique]
+  supplier_return_line_id integer [unique]
+  case_id integer [unique]
+  execution_id integer
+  corrects_id integer
+  actor_id integer [not null]
+  occurred_at timestamptz [not null]
+  posted_at timestamptz [not null]
+  reason text [not null]
+  book_code text [not null]
+  kind text [not null]
+  delta integer [not null]
+  qty_before integer [not null]
+  qty_after integer [not null]
+  unit_cost numeric(20,8) [not null]
+  average_after numeric(20,8) [not null]
+  balance_version bigint [not null]
+  retail_effect_id integer [unique]
+  indexes {
+    (edition_id, balance_version) [unique]
+  }
+  Note: 'Immutable costed ledger. Supply exactly one source. Trigger derives the balance trail.'
+}
+
+Table cash_drawers [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  code text [not null, unique]
+  name text [not null]
+  is_active boolean [not null]
+  Note: 'Physical drawer at the single store.'
+}
+
+Table shifts [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  drawer_id integer [not null]
+  operator_id integer [not null]
+  opening_usd numeric(16,2) [not null]
+  opening_khr bigint [not null]
+  opened_at timestamptz [not null]
+  state text [not null]
+  closed_at timestamptz
+  closure_reason text
+  indexes {
+    (id, operator_id) [unique]
+  }
+  Note: 'One live shift per operator and drawer through reconciliation.'
+}
+
+Table cash_counts [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  shift_id integer [not null]
+  pass_no integer [not null]
+  declared_usd numeric(16,2) [not null]
+  declared_khr bigint [not null]
+  expected_usd numeric(16,2) [not null]
+  expected_khr bigint [not null]
+  rate_id integer [not null]
+  counted_by integer [not null]
+  submitted_at timestamptz [not null]
+  indexes {
+    (shift_id, pass_no) [unique]
+  }
+  Note: 'Blind drawer declaration by currency and pass number.'
+}
+
+Table shift_discrepancies [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  cash_count_id integer [not null, unique]
+  explanation text [not null]
+  outcome text [not null]
+  reviewer_id integer
+  Note: 'Count review with separate currency deltas derived from a cash count.'
+}
+
+Table carts [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  shift_id integer [not null]
+  operator_id integer [not null]
+  state text [not null]
+  created_at timestamptz [not null]
+  indexes {
+    (id, shift_id) [unique]
+  }
+  Note: 'Walk-in transaction owned by an operator within a shift. Holds reserve nothing.'
+}
+
+Table cart_lines [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  cart_id integer [not null]
+  edition_id integer [not null]
+  quantity integer [not null]
+  indexes {
+    (cart_id, edition_id) [unique]
+  }
+  Note: 'Candidate sale items revalidated at checkout.'
+}
+
+Table discounts [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  cart_id integer [not null]
+  cart_version integer [not null]
+  percentage numeric(5,2) [not null]
+  reason text [not null]
+  state text [not null]
+  approved_at timestamptz
+  expires_at timestamptz
+  Note: 'A cart-level proposal tied to one cart version with finite approval lifetime.'
+}
+
+Table checkout_attempts [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  cart_id integer [not null]
+  attempt_key text [not null, unique]
+  state text [not null]
+  started_at timestamptz [not null]
+  indexes {
+    (id, cart_id) [unique]
+  }
+  Note: 'Idempotent checkout attempt including interrupted transactions.'
+}
+
+Table sales [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  cart_id integer [not null, unique]
+  shift_id integer [not null]
+  attempt_id integer [not null, unique]
+  rate_id integer [not null]
+  subtotal_usd numeric(16,2) [not null]
+  discount_usd numeric(16,2) [not null]
+  total_usd numeric(16,2)
+  total_khr bigint [not null]
+  sold_at timestamptz [not null]
+  indexes {
+    (id, attempt_id) [unique]
+  }
+  Note: 'One completed transaction per cart with historical totals and conversion rate.'
+}
+
+Table sale_lines [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  sale_id integer [not null]
+  edition_id integer [not null]
+  title_snapshot text [not null]
+  quantity integer [not null]
+  unit_price numeric(16,2) [not null]
+  discount_usd numeric(16,2) [not null]
+  indexes {
+    (id, sale_id) [unique]
+    (sale_id, edition_id) [unique]
+  }
+  Note: 'Original quantity, price and allocated discount. Cost comes from the costed sale movement.'
+}
+
+Table sales_receipts [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  sale_id integer [not null, unique]
+  receipt_no text [not null, unique]
+  locale text [not null]
+  snapshot jsonb [not null]
+  issued_at timestamptz [not null]
+  Note: 'One numbered original with immutable printable facts.'
+}
+
+Table receipt_copies [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  receipt_id integer [not null]
+  printed_by integer [not null]
+  printed_at timestamptz [not null]
+  Note: 'Reprints preserve the original receipt number.'
+}
+
+Table payments [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  attempt_id integer [not null]
+  sale_id integer [unique]
+  method text [not null]
+  currency text [not null]
+  amount numeric(16,2) [not null]
+  tender numeric(16,2) [not null]
+  change_currency text [not null]
+  change_amount numeric(16,2) [not null]
+  rounding numeric(16,2) [not null]
+  external_ref text [unique]
+  verified_by integer
+  paid_at timestamptz [not null]
+  Note: 'One settlement per positive sale. Unmatched funds can exist before a sale.'
+}
+
+Table payment_reconciliations [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  payment_id integer [not null, unique]
+  outcome text [not null]
+  notes text [not null]
+  resolved_by integer
+  resolved_at timestamptz
+  Note: 'Investigation of confirmed funds without a completed sale.'
+}
+
+Table payment_corrections [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  payment_id integer [not null]
+  previous_facts jsonb [not null]
+  replacement_facts jsonb [not null]
+  reason text [not null]
+  reviewer_id integer [not null]
+  posted_at timestamptz [not null]
+  Note: 'Append-only payment method or currency correction without stock effects.'
+}
+
+Table cash_movements [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null]
+  shift_id integer [not null]
+  line_no integer [not null]
+  kind text [not null]
+  currency text [not null]
+  amount numeric(16,2) [not null]
+  recorded_by integer [not null]
+  posted_at timestamptz [not null]
+  indexes {
+    (record_id, line_no) [unique]
+  }
+  Note: 'Signed physical cash in or out. Record tender and change separately.'
+}
+
+Table customer_returns [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  sale_id integer [not null]
+  reason text [not null]
+  state text [not null]
+  submitted_at timestamptz [not null]
+  indexes {
+    (id, sale_id) [unique]
+  }
+  Note: 'A request against one sale. Evaluate eligibility at submission time.'
+}
+
+Table customer_return_lines [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  return_id integer [not null]
+  sale_id integer [not null]
+  sale_line_id integer [not null]
+  quantity integer [not null]
+  item_condition text [not null]
+  refund_usd numeric(16,2) [not null]
+  indexes {
+    (return_id, sale_line_id, item_condition) [unique]
+  }
+  Note: 'Returned quantity by original line and condition. Defects are segregated.'
+}
+
+Table refunds [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  return_id integer [not null, unique]
+  method text [not null]
+  currency text [not null]
+  amount numeric(16,2) [not null]
+  shift_id integer
+  processed_by integer [not null]
+  external_ref text [unique]
+  posted_at timestamptz [not null]
+  Note: 'Actual funds paid against one approved customer return.'
+}
+
+Table sale_cancellations [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  record_id integer [not null, unique]
+  sale_id integer [not null, unique]
+  reason text [not null]
+  authorized_by integer [not null]
+  shift_id integer
+  returned_amount numeric(16,2) [not null]
+  currency text [not null]
+  posted_at timestamptz [not null]
+  indexes {
+    (id, sale_id) [unique]
+  }
+  Note: 'One executed cancellation per sale. Prior attempts remain approval records.'
+}
+
+Table cancellation_lines [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  cancellation_id integer [not null]
+  sale_id integer [not null]
+  sale_line_id integer [not null, unique]
+  resellable integer [not null]
+  Note: 'Quantity physically restored per cancelled line.'
+}
+
+Table exchanges [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  return_id integer [not null, unique]
+  new_sale_id integer [not null, unique]
+  net_usd numeric(16,2) [not null]
+  Note: 'Optional later link from a return to a distinct new sale.'
+}
+
+Table retail_effects [headercolor: #9D5E28] {
+  id integer [pk, increment, not null]
+  sale_line_id integer [unique]
+  return_line_id integer [unique]
+  cancellation_line_id integer [unique]
+  actor_id integer [not null]
+  Note: 'Exactly one typed sale, return or cancellation source for a retail posting.'
+}
+
+Ref r1: business_records.id < approval_requests.record_id
+
+Ref r2: employees.id < approval_requests.requested_by
+
+Ref r3: file_assets.id < attachments.file_id
+
+Ref r4: employees.id < attachments.linked_by
+
+Ref r5: business_records.id < attachments.record_id
+
+Ref r6: employees.id < audit_events.actor_id
+
+Ref r7: business_records.id < audit_events.record_id
+
+Ref r8: categories.id < book_editions.category_id
+
+Ref r9: file_assets.id < book_editions.cover_id
+
+Ref r10: book_languages.id < book_editions.language_id
+
+Ref r11: publishers.id < book_editions.publisher_id
+
+Ref r12: location_labels.id < book_editions.shelf_label_id
+
+Ref r13: location_labels.id < book_editions.storage_label_id
+
+Ref r14: employees.id < business_records.created_by
+
+Ref r15: sale_cancellations.(id, sale_id) < cancellation_lines.(cancellation_id, sale_id)
+
+Ref r16: sale_lines.(id, sale_id) - cancellation_lines.(sale_line_id, sale_id)
+
+Ref r17: carts.id < cart_lines.cart_id
+
+Ref r18: book_editions.id < cart_lines.edition_id
+
+Ref r19: business_records.id - carts.record_id
+
+Ref r20: shifts.(id, operator_id) < carts.(shift_id, operator_id)
+
+Ref r21: employees.id < cash_counts.counted_by
+
+Ref r22: exchange_rates.id < cash_counts.rate_id
+
+Ref r23: shifts.id < cash_counts.shift_id
+
+Ref r24: business_records.id < cash_movements.record_id
+
+Ref r25: employees.id < cash_movements.recorded_by
+
+Ref r26: shifts.id < cash_movements.shift_id
+
+Ref r27: carts.id < checkout_attempts.cart_id
+
+Ref r28: employees.id < count_entries.entered_by
+
+Ref r29: count_lines.(id, session_id) < count_entries.(line_id, session_id)
+
+Ref r30: count_passes.(id, session_id) < count_entries.(pass_id, session_id)
+
+Ref r31: count_sessions.id < count_entries.session_id
+
+Ref r32: book_editions.id < count_lines.edition_id
+
+Ref r33: count_sessions.id < count_lines.session_id
+
+Ref r34: employees.id < count_participants.assigned_by
+
+Ref r35: employees.id < count_participants.employee_id
+
+Ref r36: count_sessions.id < count_participants.session_id
+
+Ref r37: count_sessions.id < count_passes.session_id
+
+Ref r38: employees.id < count_passes.submitted_by
+
+Ref r39: business_records.id - count_sessions.record_id
+
+Ref r40: employees.id < count_sessions.reviewer_id
+
+Ref r41: customer_returns.(id, sale_id) < customer_return_lines.(return_id, sale_id)
+
+Ref r42: sale_lines.(id, sale_id) < customer_return_lines.(sale_line_id, sale_id)
+
+Ref r43: business_records.id - customer_returns.record_id
+
+Ref r44: sales.id < customer_returns.sale_id
+
+Ref r45: employees.id < damage_dispositions.actor_id
+
+Ref r46: inventory_cases.id < damage_dispositions.case_id
+
+Ref r47: business_records.id - damage_incidents.record_id
+
+Ref r48: carts.id < discounts.cart_id
+
+Ref r49: business_records.id - discounts.record_id
+
+Ref r50: count_entries.(id, line_id) - discrepancies.(first_entry_id, line_id)
+
+Ref r51: count_lines.id - discrepancies.line_id
+
+Ref r52: business_records.id - discrepancies.record_id
+
+Ref r53: employees.id < discrepancies.resolved_by
+
+Ref r54: count_entries.(id, line_id) - discrepancies.(verified_entry_id, line_id)
+
+Ref r55: authors.id < edition_authors.author_id
+
+Ref r56: book_editions.id < edition_authors.edition_id
+
+Ref r57: employees.id < exchange_rates.set_by
+
+Ref r58: sales.id - exchanges.new_sale_id
+
+Ref r59: customer_returns.id - exchanges.return_id
+
+Ref r60: employees.id < executions.performed_by
+
+Ref r61: approval_requests.id - executions.request_id
+
+Ref r62: file_assets.id < file_assets.original_id
+
+Ref r63: employees.id < file_assets.uploaded_by
+
+Ref r64: supplier_invoices.(id, supplier_id) < goods_receipts.(invoice_id, supplier_id)
+
+Ref r65: purchase_orders.(id, supplier_id) < goods_receipts.(order_id, supplier_id)
+
+Ref r66: employees.id < goods_receipts.received_by
+
+Ref r67: business_records.id - goods_receipts.record_id
+
+Ref r68: suppliers.id < goods_receipts.supplier_id
+
+Ref r69: employees.id < import_batches.created_by
+
+Ref r70: import_versions.id < import_rows.version_id
+
+Ref r71: import_batches.id < import_versions.batch_id
+
+Ref r72: file_assets.id < import_versions.file_id
+
+Ref r73: business_records.id - import_versions.record_id
+
+Ref r74: employees.id < inventory_cases.authorized_by
+
+Ref r75: discrepancies.id < inventory_cases.discrepancy_id
+
+Ref r76: book_editions.id < inventory_cases.edition_id
+
+Ref r77: damage_incidents.id < inventory_cases.incident_id
+
+Ref r78: inventory_cases.id < inventory_cases.original_case_id
+
+Ref r79: business_records.id - inventory_cases.record_id
+
+Ref r80: employees.id < inventory_cases.reported_by
+
+Ref r81: receipt_lines.id < inventory_cases.source_receipt_line_id
+
+Ref r82: employees.id < investigations.actor_id
+
+Ref r83: stock_movements.id < investigations.correction_id
+
+Ref r84: discrepancies.id < investigations.discrepancy_id
+
+Ref r85: book_editions.id < investigations.edition_id
+
+Ref r86: business_records.id < investigations.record_id
+
+Ref r87: employees.id < notification_recipients.employee_id
+
+Ref r88: notifications.id < notification_recipients.notification_id
+
+Ref r89: business_records.id < notifications.record_id
+
+Ref r90: employees.id < opening_entries.authorized_by
+
+Ref r91: book_editions.id - opening_entries.edition_id
+
+Ref r92: business_records.id < opening_entries.record_id
+
+Ref r93: import_rows.id - opening_entries.row_id
+
+Ref r94: employees.id < order_closures.authorized_by
+
+Ref r95: order_lines.id < order_closures.order_line_id
+
+Ref r96: business_records.id < order_closures.record_id
+
+Ref r97: book_editions.id < order_lines.edition_id
+
+Ref r98: purchase_orders.id < order_lines.order_id
+
+Ref r99: payments.id < payment_corrections.payment_id
+
+Ref r100: business_records.id - payment_corrections.record_id
+
+Ref r101: employees.id < payment_corrections.reviewer_id
+
+Ref r102: payments.id - payment_reconciliations.payment_id
+
+Ref r103: business_records.id - payment_reconciliations.record_id
+
+Ref r104: employees.id < payment_reconciliations.resolved_by
+
+Ref r105: checkout_attempts.id < payments.attempt_id
+
+Ref r106: business_records.id - payments.record_id
+
+Ref r107: sales.(id, attempt_id) - payments.(sale_id, attempt_id)
+
+Ref r108: employees.id < payments.verified_by
+
+Ref r109: book_editions.id < price_changes.edition_id
+
+Ref r110: business_records.id - price_changes.record_id
+
+Ref r111: employees.id < purchase_orders.authorized_by
+
+Ref r112: exchange_rates.id < purchase_orders.quote_rate_id
+
+Ref r113: business_records.id - purchase_orders.record_id
+
+Ref r114: suppliers.id < purchase_orders.supplier_id
+
+Ref r115: employees.id < receipt_copies.printed_by
+
+Ref r116: sales_receipts.id < receipt_copies.receipt_id
+
+Ref r117: order_lines.(id, order_id) < receipt_lines.(order_line_id, order_id)
+
+Ref r118: goods_receipts.(id, order_id) < receipt_lines.(receipt_id, order_id)
+
+Ref r119: employees.id < refunds.processed_by
+
+Ref r120: business_records.id - refunds.record_id
+
+Ref r121: customer_returns.id - refunds.return_id
+
+Ref r122: shifts.id < refunds.shift_id
+
+Ref r123: employees.id < rejection_actions.actor_id
+
+Ref r124: receipt_lines.id < rejection_actions.receipt_line_id
+
+Ref r125: receipt_lines.id < rejection_actions.replacement_line_id
+
+Ref r126: employees.id < retail_effects.actor_id
+
+Ref r127: cancellation_lines.id - retail_effects.cancellation_line_id
+
+Ref r128: customer_return_lines.id - retail_effects.return_line_id
+
+Ref r129: sale_lines.id - retail_effects.sale_line_id
+
+Ref r130: approval_requests.id - review_decisions.request_id
+
+Ref r131: employees.id < review_decisions.reviewer_id
+
+Ref r132: employees.id < sale_cancellations.authorized_by
+
+Ref r133: business_records.id - sale_cancellations.record_id
+
+Ref r134: sales.id - sale_cancellations.sale_id
+
+Ref r135: shifts.id < sale_cancellations.shift_id
+
+Ref r136: book_editions.id < sale_lines.edition_id
+
+Ref r137: sales.id < sale_lines.sale_id
+
+Ref r138: discrepancies.id - sale_restrictions.discrepancy_id
+
+Ref r139: book_editions.id < sale_restrictions.edition_id
+
+Ref r140: employees.id < sale_restrictions.lifted_by
+
+Ref r141: checkout_attempts.(id, cart_id) - sales.(attempt_id, cart_id)
+
+Ref r142: carts.(id, shift_id) - sales.(cart_id, shift_id)
+
+Ref r143: exchange_rates.id < sales.rate_id
+
+Ref r144: business_records.id - sales.record_id
+
+Ref r145: shifts.id < sales.shift_id
+
+Ref r146: sales.id - sales_receipts.sale_id
+
+Ref r147: employees.id < selling_prices.approved_by
+
+Ref r148: book_editions.id < selling_prices.edition_id
+
+Ref r149: business_records.id < selling_prices.source_id
+
+Ref r150: cash_counts.id - shift_discrepancies.cash_count_id
+
+Ref r151: business_records.id - shift_discrepancies.record_id
+
+Ref r152: employees.id < shift_discrepancies.reviewer_id
+
+Ref r153: cash_drawers.id < shifts.drawer_id
+
+Ref r154: employees.id < shifts.operator_id
+
+Ref r155: business_records.id - shifts.record_id
+
+Ref r156: employees.id - staff_accounts.employee_id
+
+Ref r157: book_editions.id - stock_balances.id
+
+Ref r158: inventory_cases.(id, edition_id) - stock_holds.(case_id, edition_id)
+
+Ref r159: book_editions.id < stock_holds.edition_id
+
+Ref r160: employees.id < stock_holds.ended_by
+
+Ref r161: employees.id < stock_movements.actor_id
+
+Ref r162: inventory_cases.id - stock_movements.case_id
+
+Ref r163: stock_movements.id < stock_movements.corrects_id
+
+Ref r164: book_editions.id < stock_movements.edition_id
+
+Ref r165: executions.id < stock_movements.execution_id
+
+Ref r166: opening_entries.id - stock_movements.opening_id
+
+Ref r167: receipt_lines.id - stock_movements.receipt_line_id
+
+Ref r168: retail_effects.id - stock_movements.retail_effect_id
+
+Ref r169: supplier_return_lines.id - stock_movements.supplier_return_line_id
+
+Ref r170: file_assets.id < store_profiles.logo_id
+
+Ref r171: book_editions.id < supplier_editions.edition_id
+
+Ref r172: suppliers.id < supplier_editions.supplier_id
+
+Ref r173: file_assets.id < supplier_invoices.file_id
+
+Ref r174: suppliers.id < supplier_invoices.supplier_id
+
+Ref r175: inventory_cases.id < supplier_return_lines.damage_case_id
+
+Ref r176: receipt_lines.id < supplier_return_lines.receipt_line_id
+
+Ref r177: supplier_returns.id < supplier_return_lines.return_id
+
+Ref r178: employees.id < supplier_returns.authorized_by
+
+Ref r179: business_records.id - supplier_returns.record_id
+
+Ref r180: suppliers.id < supplier_returns.supplier_id
+
+Ref r181: import_rows.(id, version_id) < validation_issues.(row_id, version_id)
+
+Ref r182: import_versions.id < validation_issues.version_id
+
+TableGroup domain_01 {
+  file_assets
+  store_profiles
+  employees
+  staff_accounts
+  exchange_rates
+}
+
+TableGroup domain_02 {
+  business_records
+  attachments
+  approval_requests
+  review_decisions
+  executions
+  audit_events
+  notifications
+  notification_recipients
+}
+
+TableGroup domain_03 {
+  categories
+  authors
+  publishers
+  book_languages
+  location_labels
+  book_editions
+  edition_authors
+  price_changes
+  selling_prices
+}
+
+TableGroup domain_04 {
+  import_batches
+  import_versions
+  import_rows
+  validation_issues
+  opening_entries
+}
+
+TableGroup domain_05 {
+  suppliers
+  supplier_editions
+  purchase_orders
+  order_lines
+  order_closures
+  supplier_invoices
+  goods_receipts
+  receipt_lines
+  rejection_actions
+  supplier_returns
+  supplier_return_lines
+}
+
+TableGroup domain_06 {
+  count_sessions
+  count_participants
+  count_lines
+  count_passes
+  count_entries
+  discrepancies
+  investigations
+  sale_restrictions
+}
+
+TableGroup domain_07 {
+  damage_incidents
+  inventory_cases
+  damage_dispositions
+  stock_holds
+}
+
+TableGroup domain_08 {
+  stock_balances
+  stock_movements
+}
+
+TableGroup domain_09 {
+  cash_drawers
+  shifts
+  cash_counts
+  shift_discrepancies
+}
+
+TableGroup domain_10 {
+  carts
+  cart_lines
+  discounts
+  checkout_attempts
+  sales
+  sale_lines
+  sales_receipts
+  receipt_copies
+}
+
+TableGroup domain_11 {
+  payments
+  payment_reconciliations
+  payment_corrections
+  cash_movements
+}
+
+TableGroup domain_12 {
+  customer_returns
+  customer_return_lines
+  refunds
+  sale_cancellations
+  cancellation_lines
+  exchanges
+  retail_effects
+}
