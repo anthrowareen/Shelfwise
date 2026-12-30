@@ -13,7 +13,6 @@ const child = spawn(process.execPath, ['--import', 'tsx', 'apps/api/src/main.ts'
     ...process.env,
     DATABASE_URL: '',
     SHELFWISE_MEMORY: 'yes',
-    SHELFWISE_LOCAL_PICKER: '',
     PORT: port,
   },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -44,24 +43,21 @@ try {
   const openapi = await (await fetch(origin + '/openapi.json')).json()
   assert.ok(openapi.paths['/books'])
   assert.equal((await fetch(origin + '/api/v1/health')).status, 200)
-  const token = startup.match(/admin employee \d+ local token ([a-f0-9]+)/)[1]
-  const session = origin + '/local/session'
-  const headers = { 'X-Shelfwise': 'staff' }
-  assert.equal((await fetch(session)).status, 403)
-  assert.deepEqual((await (await fetch(session, { headers })).json()).members, [])
-  const current = await (
-    await fetch(session, {
-      headers: { ...headers, Authorization: 'Bearer ' + token },
-    })
-  ).json()
-  assert.equal(current.members.length, 1)
-  assert.equal(current.members[0].name, 'Dara')
-  assert.equal(
-    (await fetch(origin + '/api/v1/books', { headers: { Authorization: 'Bearer ' + token } }))
-      .status,
-    200,
-  )
-  console.log('Local server, Scalar, OpenAPI, readiness and staff token verified.')
+  assert.ok(openapi.paths['/auth/login'])
+  const api = origin + '/api/v1'
+  const password = startup.match(/Demo password dara ([a-zA-Z0-9_-]+)/)[1]
+  const login = await fetch(api + '/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', origin },
+    body: JSON.stringify({ username: 'dara', password, newPassword: crypto.randomUUID() }),
+  })
+  assert.equal(login.status, 200)
+  const headers = { cookie: login.headers.get('set-cookie').split(';')[0] }
+  const current = await (await fetch(api + '/auth/session', { headers })).json()
+  assert.equal(current.staff.name, 'Dara')
+  assert.equal((await fetch(api + '/books', { headers })).status, 200)
+  assert.equal((await fetch(origin + '/local/session')).status, 404)
+  console.log('Local server, Scalar, OpenAPI, readiness and staff password verified.')
 } finally {
   child.kill()
 }

@@ -1,16 +1,14 @@
 import { mountUI } from './local-ui.js'
-import { randomBytes } from 'node:crypto'
+import { provision } from './passwords.js'
 import { apiReference } from '@scalar/express-api-reference'
 import { appFor } from './app.js'
 import { connect, q } from './routes.js'
 import { document } from './openapi.js'
 import { seed } from './fixtures.js'
 import { sampleCatalog } from './sample-catalog.js'
-import { startLocalPostgres, privateDir, localPort } from './local-postgres.js'
-import { writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { startLocalPostgres, localPort } from './local-postgres.js'
 if (process.env.NODE_ENV === 'production')
-  throw Error('This local preview requires a production authentication adapter before deployment.')
+  throw Error('This development server is restricted to local use.')
 const url = process.env.DATABASE_URL
 if (!url && process.env.SHELFWISE_MEMORY !== 'yes')
   throw Error(
@@ -26,44 +24,26 @@ if (local) {
   startLocalPostgres()
 }
 const db = await connect(url)
-if (!url) await seed(db)
-const demo = !url && process.env.SHELFWISE_LOCAL_PICKER === 'yes'
-if (demo) await sampleCatalog(db)
-const staff = await db.transact((d) =>
-  d.rows(
-    q`select a.employee_id,a.role,e.display_name from staff_accounts a join employees e on e.id=a.employee_id where e.employee_code in ('DEV-1','DEV-2','DEV-3','DEV-4') and staff_role(a.employee_id) is not null order by a.employee_id`,
-  ),
-)
-const identities = new Map<string, number>()
-const credentials: string[] = []
-if (!staff.length) throw Error('No demo staff. Seed a fresh development database.')
-for (const actor of staff) {
-  const token = randomBytes(24).toString('hex')
-  identities.set('Bearer ' + token, actor.employeeId)
-  if (local) credentials.push(actor.displayName + ' (' + actor.role + ')  ' + token)
-  else console.log(actor.role, 'employee', actor.employeeId, 'local token', token)
+if (!url) {
+  await seed(db)
+  if (process.env.SHELFWISE_SAMPLE_CATALOG === 'yes') await sampleCatalog(db)
+  for (const account of await provision(db))
+    console.log('Demo password', account.username, account.password)
+} else {
+  const ready = await db.transact((tx) =>
+    tx.one(
+      q`select exists(select from staff_accounts where password_hash is not null and staff_role(employee_id)='admin') as ready`,
+    ),
+  )
+  if (!ready.ready) throw Error('Initialize staff credentials with npm run auth:init.')
 }
-const app = appFor(db, identities)
+const app = appFor(db, !url)
 const doc = document()
 app.get('/openapi.json', (_, res) => res.json(doc))
 app.use('/docs', apiReference({ url: '/openapi.json' }))
 const port = Number(process.env.PORT || 4100)
-mountUI(
-  app,
-  staff.map((a) => ({ employeeId: a.employeeId, role: a.role, name: a.displayName })),
-  identities,
-  demo,
-  port,
-)
+mountUI(app)
 const server = app.listen(port, '127.0.0.1', () => {
-  if (local) {
-    const file = resolve(
-      privateDir,
-      port === 4100 ? 'staff-tokens.txt' : 'staff-tokens-' + port + '.txt',
-    )
-    writeFileSync(file, credentials.join('\r\n') + '\r\n')
-    console.log('Local staff tokens saved to', file)
-  }
   console.log(
     'Shelfwise at http://127.0.0.1:' + port + '/   API docs at http://127.0.0.1:' + port + '/docs',
     url ? 'Development PostgreSQL' : 'In-memory demo. Resets on exit.',

@@ -2,6 +2,17 @@
 
 All paths use the /api/v1 prefix. A = Admin, M = Manager, C = Cashier. Role checks precede assignment and state checks. See the OpenAPI document for field types and body requirements.
 
+## Authentication
+
+Staff sign in with a username and password. Keep the HttpOnly session cookie for every protected request. All POST bodies below are JSON. No client-supplied role is accepted.
+
+| Method | Path | Behavior |
+|---|---|---|
+| POST | `/auth/login` | Provide username and password. If requiresChange is true, send both again with newPassword to activate the account. |
+| GET | `/auth/session` | Returns the current staff profile or null. |
+| POST | `/auth/password` | Provide currentPassword and newPassword. Revokes previous sessions and returns a new session. |
+| POST | `/auth/logout` | Send an empty object. Invalidates the current session and clears the cookie. |
+
 ## approvals
 
 | Method | Path | Permission | Roles | Extra conditions |

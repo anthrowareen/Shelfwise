@@ -741,12 +741,110 @@ dd {
 .login {
   display: grid;
   place-items: center;
-  min-height: 95vh;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  margin: 0;
+  background: #f4f6f1;
+}
+.login-card {
+  width: min(100%, 424px);
+  border-radius: 16px;
+  overflow: hidden;
+  background: white;
+  box-shadow:
+    0 14px 50px #0e392e10,
+    0 2px 9px #0e392e08;
+  border: 1px solid var(--line);
+}
+.login-banner {
+  background: var(--pine);
+  color: white;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: -0.8px;
+  font-size: 25px;
+  font-weight: 670;
+  padding: 32px 26px;
+  overflow: hidden;
+}
+.login-banner .shelf {
+  display: block;
+  position: absolute;
+  right: 14px;
+  bottom: -5px;
+  width: 38%;
+  color: #99d9b5;
+  opacity: 0.74;
+  max-height: none;
   margin: 0;
 }
-.login form {
-  width: min(94vw, 440px);
-  padding: 32px;
+.login-card form {
+  padding: 30px 34px 26px;
+  gap: 19px;
+}
+.login-card h1 {
+  font-size: 25px;
+  letter-spacing: -0.7px;
+  margin-bottom: 5px;
+}
+.login-card p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.login-card input:not([type='checkbox']),
+.login-card .btn {
+  height: 45px;
+  font-size: 15px;
+}
+.login-card .btn {
+  margin-top: 4px;
+}
+.login-card summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 550;
+  text-align: center;
+}
+.login-card details p {
+  margin-top: 9px;
+  font-size: 13px;
+}
+.password input:not([type='checkbox']) {
+  padding-right: 44px;
+  margin-top: 5px;
+}
+.password .icon {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.auth-error {
+  color: #ac302a;
+  font-size: 13px;
+  background: #fff4ef;
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+p.password-hint {
+  font-size: 12px;
+  margin-top: -10px;
+}
+@media (max-width: 430px) {
+  .login-card form {
+    padding: 23px;
+  }
+  .login-banner {
+    padding: 23px 14px;
+    font-size: 22px;
+  }
+  .login-banner .shelf {
+    right: 6px;
+    width: 34%;
+  }
 }
 .mobile-only {
   display: none;

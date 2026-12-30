@@ -2,13 +2,17 @@
 
 **Local developer guide · 0.2.0 · 30 December 2026**
 
-Shelfwise is an inventory-first staff application for one Cambodian bookstore. A React and Vite interface talks to an Express API with PostgreSQL, Drizzle and Zod. The 136 API operations share 113 paths. See [the API directory](ROUTES.md), [the approved architecture](docs/Shelfwise-Technology-Stack-and-Architecture.md) and [the database design](docs/database/Shelfwise-Database-Design.pdf).
+Shelfwise is an inventory-first staff application for one Cambodian bookstore. A React and Vite interface talks to an Express API with PostgreSQL, Drizzle and Zod. The 140 API operations share 117 paths. See [the API directory](ROUTES.md), [the approved architecture](docs/Shelfwise-Technology-Stack-and-Architecture.md) and [the database design](docs/database/Shelfwise-Database-Design.pdf).
 
 ## 1. Run the bookstore locally
 
 Open [Shelfwise](http://127.0.0.1:4100/) if the server is running. Otherwise double-click **Start-Shelfwise.cmd** and keep the window open. The launcher starts the project's PostgreSQL cluster if necessary and reuses the existing database. The app requires Node.js 22.18 or later with npm. The first dependency install needs internet access.
 
-**Sign in locally** by opening `.local/private/staff-tokens.txt` in this folder. Copy just the token after Dara (admin), or choose another staff account. Tokens change when the application restarts. Reload the page to sign in again. The catalog stays on disk. These credentials are for local development only.
+**First sign-in** — Open `.local/private/first-login.txt` as the Windows account that installed Shelfwise. Use your username and the initial password listed for your account. Each employee should receive only their own row. Choose a personal password of 15–256 characters to finish signing in. Initial passwords stop working once replaced. Remove the file when everyone has set a password. Keep it out of source control, screenshots and shared folders.
+
+**Returning staff** — Sign in with your username and personal password. Open the account menu to change your password or sign out. Sessions expire after 12 hours. The browser can resume a valid session across page reloads and server restarts. Sign out on shared computers. Changing a password revokes all previous sessions. Deactivating an employee, locking an account or changing its role also revokes sessions.
+
+**Lost password** — The local Windows operator can run `npm run auth:reset -- sokha` from the project directory, replacing `sokha` with the required username. This immediately revokes the account's sessions. The command prints the location of a private reset file. Give that employee the new initial password. Their next sign-in requires a personal password.
 
 From a terminal at the configured project root, run `npm start` to serve the current build. To install dependencies and rebuild with pnpm 10.15.1, run the following commands.
 
@@ -21,7 +25,7 @@ Open [the API explorer](http://127.0.0.1:4100/docs) while the server is running.
 
 **Storage** uses PostgreSQL on `127.0.0.1:55432`, database `shelfwise`, schema `shelfwise`, and application account `shelfwise_app`. The password is in the ignored `.env` file. The dedicated cluster lives in `.local/pgdata`. Keep that directory, the PostgreSQL binaries in `.local/pgsql`, local credentials in `.local/private`, and uploaded files in `.shelfwise-private`. None are tracked in Git. Stop a foreground app with Ctrl+C. PostgreSQL runs independently. To stop the cluster after closing the app, run `.\.local\pgsql\bin\pg_ctl.exe stop -D .local\pgdata -m smart -w` from the project root.
 
-For a separate, disposable PGlite catalog, run `pnpm demo` with the regular server stopped. This explicit demo resets on restart. A missing or unreachable PostgreSQL connection on normal startup causes an error.
+For a separate, disposable PGlite catalog, run `pnpm demo` with the regular server stopped. The terminal prints initial passwords for this disposable demo only. Its data and logins reset on restart. A missing or unreachable PostgreSQL connection on normal startup causes an error.
 
 ### Try the staff interface
 
@@ -29,20 +33,20 @@ For a separate, disposable PGlite catalog, run `pnpm demo` with the regular serv
 2. Select **Add book** as Dara. Set opening quantities and a selling price if needed. The catalog record and opening entry are separate operations. If opening fails, correct the input or reopen the saved book.
 3. Use **Purchase orders** to create a one-title draft, submit for approval, approve as admin, mark as ordered and record accepted copies against a delivery and invoice. See **Stock movements** for the ledger.
 4. Under **Stock counts**, create a full count. Only the operator can start it outside store hours (08:00–20:00 in Phnom Penh). Record both locations, including zeros. Submit, recount differences, investigate and request adjustments. Release trading before approving adjustments.
-5. Use the top-right account menu to copy the current token for Scalar. Cashiers see the active catalog. Only the disposable demo shows the public role picker.
+5. Open the top-right staff account menu to change your password or sign out. Cashiers see the active catalog.
 
 The web app covers the common inventory workflows. Use Scalar for advanced operations such as multi-line orders, rejected deliveries, supplier returns, price approvals, loss and recovery cases, advanced discrepancy reconciliation and Excel imports. The interface uses English labels, supports Khmer book data and shows USD prices.
 
-For Scalar, paste the current token into the authorization control's bearer field. For an HTTP client set the Authorization header to `Bearer YOUR_TOKEN`. Never paste these tokens into source control.
+Sign in on the same origin before using Scalar. For a separate HTTP client send JSON to `POST /api/v1/auth/login` with `username` and `password` and retain the response cookie. If `requiresChange` is true, repeat the login with `newPassword` included. The role is always read from PostgreSQL. The old bearer-token and role-picker endpoints are unavailable.
 
-| Demo staff | ID on a fresh database | Try this role for |
+| Username | ID on a fresh database | Try this role for |
 |---|---:|---|
-| Dara · Admin | 1 | Opening stock, valuation, approvals and transfers |
-| Sokha · Manager | 2 | Receiving, counting, price requests and operational reports |
-| Reaksa · Cashier | 3 | Active book search and availability |
-| Sreypov · Manager | 4 | Transfer and record-ownership tests |
+| `dara` · Admin | 1 | Opening stock, valuation, approvals and transfers |
+| `sokha` · Manager | 2 | Receiving, counting, price requests and operational reports |
+| `reaksa` · Cashier | 3 | Active book search and availability |
+| `sreypov` · Manager | 4 | Transfer and record-ownership tests |
 
-The temporary credentials are a development adapter. Only the four fixture accounts are issued tokens. Production mode refuses to start. Login, password recovery, MFA, session revocation and deployment remain separate work.
+This is a local development application. It stores salted scrypt password hashes and digests of random session identifiers. The cookie is HttpOnly, SameSite Strict and scoped to /api/v1. The local HTTP server binds only to loopback. Keep it off public networks. Production deployment, HTTPS configuration, MFA and email recovery remain outside this setup.
 
 ## 2. First exercise
 
@@ -76,7 +80,7 @@ The examples below assume a fresh catalog. Use the disposable demo to practice a
 }
 ```
 
-Try the following requests with the indicated tokens.
+Try the following requests with the indicated roles.
 
 | Request | Expected outcome |
 |---|---|
@@ -181,7 +185,11 @@ pnpm seed
 pnpm dev
 ```
 
-Run migration and seeding only once on a fresh external development database. The migration installs inventory phase 001. Subsequent starts reuse the database. External mode prints staff tokens in the terminal. Optional SQL checks are in apps/api/migrations.
+Run migration and seeding only once on a fresh external development database. The migration installs inventory phase 001 and authentication phase 002. Seeding issues first-login passwords once. Subsequent starts reuse the database. Optional SQL checks are in apps/api/migrations.
+
+### Updating an older token-based database
+
+On an existing 001 database, back up the database and apply only `apps/api/migrations/002_auth.sql` as the schema owner. If the API uses a separate role, grant it SELECT, INSERT, UPDATE and DELETE on `shelfwise.staff_sessions` plus USAGE and SELECT on `shelfwise.staff_sessions_id_seq`. Run `npm run auth:init` once to issue passwords for accounts without a hash. Do not run the inventory migration or seeding again. Rebuild the site and restart the application.
 
 ### Project map
 
@@ -199,4 +207,4 @@ Run migration and seeding only once on a fresh external development database. Th
 
 ### Release boundaries
 
-This is a development build. Steps 06–09 use the approved business rules and practical implementation defaults pending owner review. Payments, checkout, retail shifts, KHQR, production authentication, R2 storage, CI/CD and deployment remain deferred. The optional retail SQL under docs/database is reference material only. Notifications are in-app records. Scheduling stores a planned time without a reminder worker. The tests cover representative workflows plus missing identity on every protected route. Production load testing remains outstanding.
+This is a development build. Steps 06–09 use the approved business rules and practical implementation defaults pending owner review. Payments, checkout, retail shifts, KHQR, public hosting, R2 storage, CI/CD and deployment remain deferred. The optional retail SQL under docs/database is reference material only. Notifications are in-app records. Scheduling stores a planned time without a reminder worker. The tests cover representative workflows plus missing identity on every protected route. Production load testing remains outstanding.

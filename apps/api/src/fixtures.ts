@@ -13,7 +13,11 @@ export async function seed(database: Database) {
         employeeCode: 'DEV-' + (i + 1),
         displayName: ['Dara', 'Sokha', 'Reaksa', 'Sreypov'][i],
       })
-      await db.insert('staff_accounts', { employeeId: a.id, username: a.displayName.toLowerCase(), role })
+      await db.insert('staff_accounts', {
+        employeeId: a.id,
+        username: a.displayName.toLowerCase(),
+        role,
+      })
     }
     await db.insert('categories', { name: 'Literature' })
     await db.insert('book_languages', { name: 'Khmer', code: 'km' })

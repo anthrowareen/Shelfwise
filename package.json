@@ -14,7 +14,7 @@
     "seed": "node --env-file-if-exists=.env --import tsx apps/api/src/seed.ts",
     "api:generate": "tsx apps/api/src/generate.ts && openapi-typescript packages/contracts/openapi.json -o packages/contracts/src/generated/api.types.ts",
     "check": "tsc --noEmit && npm --prefix apps/web run check",
-    "test": "tsx --test apps/api/tests/inventory.test.ts",
+    "test": "tsx --test apps/api/tests/inventory.test.ts apps/api/tests/auth.test.ts",
     "test:startup": "node apps/api/tests/startup.mjs",
     "format": "prettier --single-quote --no-semi --print-width 100 --write apps/api apps/web/src packages/contracts/src/index.ts",
     "dev:api": "npm start",

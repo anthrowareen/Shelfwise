@@ -28,14 +28,14 @@ export function appFor(database: Database, temporary = false) {
     next()
   })
   app.use(express.json({ limit: '1mb' }))
-  mountAuth(app,database,temporary)
+  mountAuth(app, database, temporary)
   for (const r of routes)
     app[r.method](
       '/api/v1' + r.path,
       async (req, res, next) => {
         if (r.roles.length && !sessionKey(req))
           fail(401, 'IDENTITY_REQUIRED', 'Sign in to continue.')
-        if(r.upload && !(await database.transact(tx=>currentStaff(tx,sessionKey(req)))))
+        if (r.upload && !(await database.transact((tx) => currentStaff(tx, sessionKey(req)))))
           fail(401, 'IDENTITY_REQUIRED', 'Sign in to continue.')
         if (r.upload) return files.single('file')(req, res, next)
         next()
@@ -45,10 +45,10 @@ export function appFor(database: Database, temporary = false) {
           const write = r.method !== 'get'
           if (write) await db.one(q`select id from store_profiles where id=1 for update`)
           if (r.roles.length) {
-            const staff=await currentStaff(db,sessionKey(req))
-            if(!staff)fail(401,'IDENTITY_REQUIRED','Sign in to continue.')
+            const staff = await currentStaff(db, sessionKey(req))
+            if (!staff) fail(401, 'IDENTITY_REQUIRED', 'Sign in to continue.')
             allowed(r.roles.includes(staff.role))
-            db.actor = { role:staff.role, id:staff.id }
+            db.actor = { role: staff.role, id: staff.id }
           }
           const params = decode(r.params, req.params),
             filters = decode(r.filters, req.query)

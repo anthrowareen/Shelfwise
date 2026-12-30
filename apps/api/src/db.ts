@@ -196,8 +196,12 @@ export class Db {
   }
 }
 export async function migration() {
-  const files = ['001_inventory.sql','002_auth.sql']
-  return (await Promise.all(files.map(file=>readFile(new URL('../migrations/'+file, import.meta.url),'utf8')))).join('\n')
+  const files = ['001_inventory.sql', '002_auth.sql']
+  return (
+    await Promise.all(
+      files.map((file) => readFile(new URL('../migrations/' + file, import.meta.url), 'utf8')),
+    )
+  ).join('\n')
 }
 export async function connect(url?: string) {
   const pool = url ? new pg.Pool({ connectionString: url }) : null

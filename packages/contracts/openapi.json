@@ -3,7 +3,7 @@
   "info": {
     "title": "Shelfwise · Inventory API",
     "version": "0.2.0",
-    "description": "Single-store Cambodian bookstore. Development only. Prices and BIGINT values use strings. All times use RFC 3339. Use repeated parameters for multi-select filters. Pagination starts at page 1 with 25 items by default, maximum 100. Use local staff tokens in the Authorize dialog."
+    "description": "Single-store Cambodian bookstore. Development only. Prices and BIGINT values use strings. All times use RFC 3339. Use repeated parameters for multi-select filters. Pagination starts at page 1 with 25 items by default, maximum 100. Sign in to Shelfwise on this origin before testing protected routes."
   },
   "servers": [
     {
@@ -12,10 +12,11 @@
   ],
   "components": {
     "securitySchemes": {
-      "localStaff": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "Ephemeral development tokens printed by the loopback server. No production login."
+      "staffSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "shelfwise_session",
+        "description": "Sign in using the staff app or POST /auth/login. The browser sends the session cookie automatically."
       }
     },
     "responses": {
@@ -30,7 +31,7 @@
         }
       },
       "Error401": {
-        "description": "Staff token required.",
+        "description": "Sign-in required or credentials incorrect.",
         "content": {
           "application/json": {
             "schema": {
@@ -91,6 +92,16 @@
       },
       "Error422": {
         "description": "Invalid record or incomplete form.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Error429": {
+        "description": "Too many attempts.",
         "content": {
           "application/json": {
             "schema": {
@@ -1378,6 +1389,463 @@
     "parameters": {}
   },
   "paths": {
+    "/auth/login": {
+      "post": {
+        "operationId": "login",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 15,
+                    "maxLength": 256,
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session status. A first login requires resubmission with newPassword.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staff": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "manager",
+                            "cashier"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "username",
+                        "role"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requiresChange": {
+                      "type": "boolean"
+                    },
+                    "temporary": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "staff",
+                    "requiresChange",
+                    "temporary"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/auth/session": {
+      "get": {
+        "operationId": "getSession",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Session status. A first login requires resubmission with newPassword.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staff": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "manager",
+                            "cashier"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "username",
+                        "role"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requiresChange": {
+                      "type": "boolean"
+                    },
+                    "temporary": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "staff",
+                    "requiresChange",
+                    "temporary"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/auth/password": {
+      "post": {
+        "operationId": "changePassword",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 15,
+                    "maxLength": 256,
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session status. A first login requires resubmission with newPassword.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staff": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "manager",
+                            "cashier"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "username",
+                        "role"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requiresChange": {
+                      "type": "boolean"
+                    },
+                    "temporary": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "staff",
+                    "requiresChange",
+                    "temporary"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session status. A first login requires resubmission with newPassword.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staff": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "admin",
+                            "manager",
+                            "cashier"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "username",
+                        "role"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requiresChange": {
+                      "type": "boolean"
+                    },
+                    "temporary": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "staff",
+                    "requiresChange",
+                    "temporary"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "operationId": "getHealth",
@@ -1431,7 +1899,7 @@
         "description": "Eligible roles include admin, manager, cashier. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -1604,6 +2072,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -1621,7 +2092,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -1712,6 +2183,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -1731,7 +2205,7 @@
         "description": "Eligible roles include admin, manager, cashier. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -1815,6 +2289,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -1832,7 +2309,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -1937,6 +2414,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -1956,7 +2436,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -2128,6 +2608,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -2145,7 +2628,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -2236,6 +2719,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -2255,7 +2741,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -2338,6 +2824,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -2355,7 +2844,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -2460,6 +2949,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -2479,7 +2971,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -2651,6 +3143,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -2668,7 +3163,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -2759,6 +3254,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -2778,7 +3276,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -2861,6 +3359,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -2878,7 +3379,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -2983,6 +3484,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -3002,7 +3506,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -3181,6 +3685,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -3198,7 +3705,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -3303,6 +3810,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -3322,7 +3832,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -3412,6 +3922,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -3429,7 +3942,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -3541,6 +4054,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -3560,7 +4076,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -3752,6 +4268,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -3769,7 +4288,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -3876,6 +4395,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -3895,7 +4417,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -3986,6 +4508,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -4003,7 +4528,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -4116,6 +4641,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -4135,7 +4663,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -4487,6 +5015,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -4504,7 +5035,7 @@
         "description": "Eligible roles include admin, manager, cashier. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -4936,6 +5467,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -4955,7 +5489,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -5183,6 +5717,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -5202,7 +5739,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -5564,6 +6101,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -5581,7 +6121,7 @@
         "description": "Eligible roles include admin, manager, cashier. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -5789,6 +6329,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -5808,7 +6351,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -6063,6 +6606,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -6082,7 +6628,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -6337,6 +6883,9 @@
           },
           "422": {
             "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -6357,7 +6906,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -6613,6 +7162,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -6632,7 +7184,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -6888,6 +7440,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -6907,7 +7462,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -7163,6 +7718,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -7182,7 +7740,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -7577,6 +8135,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -7596,7 +8157,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -7744,6 +8305,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -7763,7 +8327,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -7941,6 +8505,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -7960,7 +8527,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -8059,6 +8626,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -8078,7 +8648,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -8326,6 +8896,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -8345,7 +8918,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -8404,6 +8977,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -8423,7 +8999,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -8603,6 +9179,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -8622,7 +9201,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -8810,6 +9389,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -8829,7 +9411,7 @@
         "description": "Eligible roles include admin, manager. Manager sees own proposals.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -9068,6 +9650,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -9087,7 +9672,7 @@
         "description": "Eligible roles include admin, manager. Manager sees own proposals.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -9237,6 +9822,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -9256,7 +9844,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -9349,6 +9937,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -9368,7 +9959,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -9565,6 +10156,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -9584,7 +10178,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -9772,6 +10366,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -9791,7 +10388,7 @@
         "description": "Eligible roles include admin, manager. Requester only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -9981,6 +10578,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -10000,7 +10600,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -10176,6 +10776,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -10195,7 +10798,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -10393,6 +10996,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -10410,7 +11016,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -10465,6 +11071,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -10484,7 +11093,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -10543,6 +11152,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -10560,7 +11172,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -10683,6 +11295,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -10702,7 +11317,7 @@
         "description": "Eligible roles include admin, manager. Assigned operator only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -10772,6 +11387,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -10791,7 +11409,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -10889,6 +11507,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -10908,7 +11529,7 @@
         "description": "Eligible roles include admin, manager. Assigned operator only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11084,6 +11705,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11103,7 +11727,7 @@
         "description": "Eligible roles include admin, manager. Assigned operator only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11209,6 +11833,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11228,7 +11855,7 @@
         "description": "Eligible roles include admin, manager. Assigned operator only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11310,6 +11937,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11329,7 +11959,7 @@
         "description": "Eligible roles include admin, manager. Assigned operator only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11399,6 +12029,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11418,7 +12051,7 @@
         "description": "Eligible roles include admin, manager. All safeguards required.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11488,6 +12121,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11507,7 +12143,7 @@
         "description": "Eligible roles include admin, manager. All safeguards required.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11577,6 +12213,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11596,7 +12235,7 @@
         "description": "Eligible roles include admin, manager. Admin or assigned operator.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11688,6 +12327,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11707,7 +12349,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11766,6 +12408,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11785,7 +12430,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -11934,6 +12579,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -11953,7 +12601,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -12012,6 +12660,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -12031,7 +12682,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -12150,6 +12801,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -12169,7 +12823,7 @@
         "description": "Eligible roles include admin, manager. Admin or original requester.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -12365,6 +13019,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -12384,7 +13041,7 @@
         "description": "Eligible roles include admin, manager. Admin or original requester.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -12444,6 +13101,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -12463,7 +13123,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -12565,6 +13225,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -12584,7 +13247,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -12686,6 +13349,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -12705,7 +13371,7 @@
         "description": "Eligible roles include admin. Admin review required.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -12826,6 +13492,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -12845,7 +13514,7 @@
         "description": "Eligible roles include admin. Admin review required.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -12944,6 +13613,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -12963,7 +13635,7 @@
         "description": "Eligible roles include admin, manager. Original requester only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -13063,6 +13735,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -13082,7 +13757,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -13286,6 +13961,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -13303,7 +13981,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -13449,6 +14127,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -13468,7 +14149,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -13583,6 +14264,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -13600,7 +14284,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -13760,6 +14444,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -13779,7 +14466,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -13912,6 +14599,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -13931,7 +14621,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -14106,6 +14796,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -14125,7 +14818,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -14334,6 +15027,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -14351,7 +15047,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -14576,6 +15272,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -14595,7 +15294,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -14760,6 +15459,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -14777,7 +15479,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -15009,6 +15711,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -15028,7 +15733,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -15225,6 +15930,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -15244,7 +15952,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -15448,6 +16156,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -15467,7 +16178,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -15671,6 +16382,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -15690,7 +16404,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -15887,6 +16601,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -15906,7 +16623,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -16102,6 +16819,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -16121,7 +16841,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -16317,6 +17037,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -16336,7 +17059,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -16561,6 +17284,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -16578,7 +17304,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -16842,6 +17568,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -16861,7 +17590,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -17038,6 +17767,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -17057,7 +17789,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -17278,6 +18010,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -17295,7 +18030,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -17475,6 +18210,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -17494,7 +18232,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -17652,6 +18390,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -17671,7 +18412,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -17868,6 +18609,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -17887,7 +18631,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -18084,6 +18828,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -18103,7 +18850,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -18301,6 +19048,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -18320,7 +19070,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -18697,6 +19447,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -18716,7 +19469,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -18952,6 +19705,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -18971,7 +19727,7 @@
         "description": "Eligible roles include admin, manager. Independent Manager posting at most 5 copies AND USD 50 per known incident. Other reports need Admin.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -19276,6 +20032,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -19295,7 +20054,7 @@
         "description": "Eligible roles include admin, manager. Requires Admin authorization before posting.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -19586,6 +20345,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -19605,7 +20367,7 @@
         "description": "Eligible roles include admin, manager. Requires Admin authorization before posting.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -19910,6 +20672,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -19929,7 +20694,7 @@
         "description": "Eligible roles include admin, manager. Requires Admin authorization before posting.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -20220,6 +20985,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -20239,7 +21007,7 @@
         "description": "Eligible roles include admin, manager. Requires Admin authorization before posting.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -20529,6 +21297,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -20548,7 +21319,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -20635,6 +21406,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -20654,7 +21428,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -20934,6 +21708,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -20953,7 +21730,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -21228,6 +22005,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -21247,7 +22027,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -21523,6 +22303,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -21542,7 +22325,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -21818,6 +22601,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -21835,7 +22621,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -22022,6 +22808,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -22041,7 +22830,7 @@
         "description": "Eligible roles include admin, manager. Single JPEG, PNG, WebP or PDF up to 8 MiB.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -22136,6 +22925,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -22155,7 +22947,7 @@
         "description": "Eligible roles include admin, manager, cashier. Uploader or Admin. Other staff may fetch active covers only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -22217,6 +23009,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -22236,7 +23031,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -22375,6 +23170,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -22392,7 +23190,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -22558,6 +23356,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -22577,7 +23378,7 @@
         "description": "Eligible roles include admin. Closes opening inventory permanently in this database.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -22662,6 +23463,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -22681,7 +23485,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -22727,6 +23531,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -22746,7 +23553,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -22981,6 +23788,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -22998,7 +23808,7 @@
         "description": "Eligible roles include admin, manager. XLSX from the template. Re-upload with batchId to create a revision.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -23252,6 +24062,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -23271,7 +24084,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -23496,6 +24309,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -23515,7 +24331,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -23691,6 +24507,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -23710,7 +24529,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -23882,6 +24701,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -23901,7 +24723,7 @@
         "description": "Eligible roles include admin, manager, cashier. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -24112,6 +24934,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -24131,7 +24956,7 @@
         "description": "Eligible roles include admin, manager, cashier. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -24252,6 +25077,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -24271,7 +25099,7 @@
         "description": "Eligible roles include admin, manager, cashier. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -24341,6 +25169,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -24360,7 +25191,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -24585,6 +25416,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -24604,7 +25438,7 @@
         "description": "Eligible roles include admin, manager. Managers see their own submissions only.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -24878,6 +25712,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -24897,7 +25734,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25071,6 +25908,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -25090,7 +25930,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25278,6 +26118,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -25297,7 +26140,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25384,6 +26227,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -25403,7 +26249,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25509,6 +26355,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -25528,7 +26377,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25606,6 +26455,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -25625,7 +26477,7 @@
         "description": "Eligible roles include admin. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25684,6 +26536,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -25703,7 +26558,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25780,6 +26635,9 @@
           },
           "422": {
             "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -25800,7 +26658,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25878,6 +26736,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -25897,7 +26758,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -25963,6 +26824,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -25982,7 +26846,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -26042,6 +26906,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -26061,7 +26928,7 @@
         "description": "Eligible roles include admin, manager. Assigned operator only. Blank observation columns.",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -26134,6 +27001,9 @@
           "422": {
             "$ref": "#/components/responses/Error422"
           },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
           "500": {
             "$ref": "#/components/responses/Error500"
           },
@@ -26153,7 +27023,7 @@
         "description": "Eligible roles include admin, manager. ",
         "security": [
           {
-            "localStaff": []
+            "staffSession": []
           }
         ],
         "x-roles": [
@@ -26212,6 +27082,9 @@
           },
           "422": {
             "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
           },
           "500": {
             "$ref": "#/components/responses/Error500"

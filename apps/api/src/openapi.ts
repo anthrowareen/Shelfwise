@@ -5,24 +5,27 @@ import {
 } from '@asteasolutions/zod-to-openapi'
 import { routes, s } from './routes.js'
 import './features.js'
+import { authResponse, loginBody, changeBody, cookieName } from './auth.js'
 export function document() {
   const reg = new OpenAPIRegistry()
-  reg.registerComponent('securitySchemes', 'localStaff', {
-    type: 'http',
-    scheme: 'bearer',
+  reg.registerComponent('securitySchemes', 'staffSession', {
+    type: 'apiKey',
+    in: 'cookie',
+    name: cookieName,
     description:
-      'Ephemeral development tokens printed by the loopback server. No production login.',
+      'Sign in using the staff app or POST /auth/login. The browser sends the session cookie automatically.',
   })
   reg.register('ApiError', s.problem)
   const errors: Record<string, string> = {
     400: 'Malformed parameter or JSON.',
-    401: 'Staff token required.',
+    401: 'Sign-in required or credentials incorrect.',
     403: 'Operation denied.',
     404: 'Missing record or out of scope.',
     409: 'Stale state, version or business rule conflict.',
     413: 'Upload or body exceeds the limit.',
     415: 'Unsupported media type.',
     422: 'Invalid record or incomplete form.',
+    429: 'Too many attempts.',
     500: 'Unexpected server error.',
     503: 'Unavailable.',
   }
@@ -31,6 +34,36 @@ export function document() {
       description,
       content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } },
     })
+  for (const [path, operationId, body] of [
+    ['login', 'login', loginBody],
+    ['session', 'getSession', null],
+    ['password', 'changePassword', changeBody],
+    ['logout', 'logout', s.object({})],
+  ] as const) {
+    const responses: RouteConfig['responses'] = {
+      200: {
+        description: 'Session status. A first login requires resubmission with newPassword.',
+        content: { 'application/json': { schema: authResponse } },
+      },
+    }
+    for (const status of [400, 401, 403, 409, 415, 422, 429, 500, 503])
+      responses[status] = { $ref: '#/components/responses/Error' + status }
+    reg.registerPath({
+      path: '/auth/' + path,
+      method: body ? 'post' : 'get',
+      operationId,
+      tags: ['auth'],
+      security: path === 'password' ? [{ staffSession: [] }] : [],
+      ...(body
+        ? {
+            request: {
+              body: { required: true, content: { 'application/json': { schema: body } } },
+            },
+          }
+        : {}),
+      responses,
+    })
+  }
   const ids = new Set<string>()
   for (const r of routes) {
     if (ids.has(r.op)) throw Error('Duplicate ' + r.op)
@@ -73,7 +106,7 @@ export function document() {
       description: r.roles.length
         ? 'Eligible roles include ' + r.roles.join(', ') + '. ' + (r.access ?? '')
         : 'Public health probe.',
-      security: r.roles.length ? [{ localStaff: [] }] : [],
+      security: r.roles.length ? [{ staffSession: [] }] : [],
       request,
       responses,
       'x-roles': r.roles,
@@ -88,7 +121,7 @@ export function document() {
       title: 'Shelfwise · Inventory API',
       version: '0.2.0',
       description:
-        'Single-store Cambodian bookstore. Development only. Prices and BIGINT values use strings. All times use RFC 3339. Use repeated parameters for multi-select filters. Pagination starts at page 1 with 25 items by default, maximum 100. Use local staff tokens in the Authorize dialog.',
+        'Single-store Cambodian bookstore. Development only. Prices and BIGINT values use strings. All times use RFC 3339. Use repeated parameters for multi-select filters. Pagination starts at page 1 with 25 items by default, maximum 100. Sign in to Shelfwise on this origin before testing protected routes.',
     },
     servers: [{ url: '/api/v1' }],
   })

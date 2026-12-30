@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Pencil, PackageMinus, Boxes } from 'lucide-react'
-import { read, today, levels } from './api'
+import { read, today, levels, staffFetch } from './api'
 import { Cover } from './art'
 import { useStore, useAction, Modal, Empty, type CatalogItem, type Result } from './shared/ui'
 import { toast } from 'sonner'
@@ -224,9 +224,8 @@ function Editor({
           if (v.cover?.length) {
             const data = new FormData()
             data.set('file', v.cover[0])
-            const response = await fetch('/api/v1/files', {
+            const response = await staffFetch('/api/v1/files', {
               method: 'POST',
-              headers: { Authorization: 'Bearer ' + actor.token },
               body: data,
             })
             const result = await response.json()

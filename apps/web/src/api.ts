@@ -1,23 +1,36 @@
 import createClient from 'openapi-fetch'
 import type { paths } from '../../../packages/contracts/src/index'
-export type Staff = {
-  id: number
-  name: string
-  role: 'admin' | 'manager' | 'cashier'
-  token: string
+import type { operations } from '../../../packages/contracts/src/index'
+export type Session = operations['getSession']['responses'][200]['content']['application/json']
+export type Staff = NonNullable<Session['staff']>
+export async function auth(
+  action: 'session' | 'login' | 'password' | 'logout',
+  body?: Record<string, string>,
+): Promise<Session> {
+  const response = await fetch(
+    '/api/v1/auth/' + action,
+    body
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      : {},
+  )
+  const result = await response.json()
+  if (!response.ok) {
+    if (result.code === 'IDENTITY_REQUIRED') window.dispatchEvent(new Event('session-expired'))
+    throw Error(result.message || 'Could not verify your session.')
+  }
+  return result
 }
-export async function staff(token?: string): Promise<{ members: Staff[]; temporary: boolean }> {
-  const response = await fetch('/local/session', {
-    headers: { 'X-Shelfwise': 'staff', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-  })
-  if (!response.ok) throw Error('Start Shelfwise on 127.0.0.1 and refresh this page.')
-  return response.json()
+export async function staffFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const response = await fetch(input, init)
+  if (response.status === 401) window.dispatchEvent(new Event('session-expired'))
+  return response
 }
-export function client(actor: Staff) {
-  return createClient<paths>({
-    baseUrl: '/api/v1',
-    headers: { Authorization: 'Bearer ' + actor.token },
-  })
+export function client() {
+  return createClient<paths>({ baseUrl: '/api/v1', fetch: staffFetch })
 }
 export type Client = ReturnType<typeof client>
 export async function read<T>(

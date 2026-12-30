@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import * as Dialog from '@radix-ui/react-dialog'
 import { ChevronLeft, ChevronRight, X, Download } from 'lucide-react'
 import { toast } from 'sonner'
-import type { Client, Staff } from '../api'
+import { staffFetch, type Client, type Staff } from '../api'
 import type { operations } from '../../../../packages/contracts/src/index'
 
 export type Result<T extends keyof operations> = operations[T] extends {
@@ -156,14 +156,11 @@ export function Export({
   name: string
   label?: string
 }) {
-  const { actor } = useStore()
   const [busy, setBusy] = useState(false)
   async function save() {
     setBusy(true)
     try {
-      const res = await fetch('/api/v1/' + path, {
-        headers: { Authorization: 'Bearer ' + actor.token },
-      })
+      const res = await staffFetch('/api/v1/' + path)
       if (!res.ok) throw Error((await res.json()).message)
       const a = document.createElement('a')
       a.href = URL.createObjectURL(await res.blob())

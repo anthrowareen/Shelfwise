@@ -1,3 +1,4 @@
+import { provision } from '../src/passwords.js'
 import { routes } from '../src/routes.js'
 import { writeFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -16,7 +17,15 @@ test('Inventory service', async (t) => {
   const db = await connect()
   t.after(() => db.close())
   await seed(db)
-  const api = request(appFor(db, new Map([1, 2, 3, 4].map((i) => ['Bearer dev' + i, i]))))
+  const api = request(appFor(db, true))
+  const cookies = ['']
+  for (const { username, password } of await provision(db)) {
+    const r = await api
+      .post('/api/v1/auth/login')
+      .send({ username, password, newPassword: crypto.randomUUID() })
+      .expect(200)
+    cookies.push(r.headers['set-cookie'][0].split(';')[0])
+  }
   async function call(
     method: 'get' | 'post' | 'put' | 'patch',
     path: string,
@@ -25,7 +34,7 @@ test('Inventory service', async (t) => {
     actor = 1,
   ) {
     const r = await api[method]('/api/v1' + path)
-      .set('Authorization', 'Bearer dev' + actor)
+      .set('Cookie', cookies[actor])
       .send(body)
     assert.equal(r.status, code, method + ' ' + path + ' ' + JSON.stringify(r.body).slice(0, 360))
     if (r.status >= 400) assert.ok(r.body.code && r.body.requestId)
@@ -67,18 +76,21 @@ test('Inventory service', async (t) => {
   assert.equal((await get('/books?q=' + encodeURIComponent(edition.title), 3)).items.length, 1)
   await get('/inventory/1')
   await get('/inventory/summary')
-  await t.test('Inventory table includes catalog details and accepts combined filters', async () => {
-    const filters = '?categoryId=1&stockStatus=out&q=' + encodeURIComponent(edition.title)
-    const page = await get('/inventory' + filters)
-    assert.equal(page.totalItems, '1')
-    assert.equal(page.items[0].category, 'Literature')
-    assert.equal(page.items[0].language, 'Khmer')
-    assert.deepEqual(page.items[0].authorNames, [])
-    assert.equal(page.items[0].stockStatus, 'out')
-    assert.equal(page.items[0].priceUsd, null)
-    await get('/exports/inventory' + filters)
-    await get('/inventory?sortOrder=asc', 1, 400)
-  })
+  await t.test(
+    'Inventory table includes catalog details and accepts combined filters',
+    async () => {
+      const filters = '?categoryId=1&stockStatus=out&q=' + encodeURIComponent(edition.title)
+      const page = await get('/inventory' + filters)
+      assert.equal(page.totalItems, '1')
+      assert.equal(page.items[0].category, 'Literature')
+      assert.equal(page.items[0].language, 'Khmer')
+      assert.deepEqual(page.items[0].authorNames, [])
+      assert.equal(page.items[0].stockStatus, 'out')
+      assert.equal(page.items[0].priceUsd, null)
+      await get('/exports/inventory' + filters)
+      await get('/inventory?sortOrder=asc', 1, 400)
+    },
+  )
   await get('/books?categoryId=1&categoryId=2')
   await get('/inventory/1/valuation')
   await get('/stock-movements')
@@ -320,7 +332,7 @@ test('Inventory service', async (t) => {
     const buf = Buffer.from(await workbook.xlsx.writeBuffer())
     const resp = await api
       .post('/api/v1/imports?setupDate=2020-01-01' + batch)
-      .set('Authorization', 'Bearer dev2')
+      .set('Cookie', cookies[2])
       .attach('file', buf, 'import.xlsx')
     assert.equal(resp.status, 201, JSON.stringify(resp.body))
     assert.equal('totalValueUsd' in resp.body, false)
@@ -411,7 +423,7 @@ test('Inventory service', async (t) => {
       [a, b].map((c) =>
         api
           .post('/api/v1/stock-counts/' + c.countId + '/start')
-          .set('Authorization', 'Bearer dev2')
+          .set('Cookie', cookies[2])
           .send({ expectedVersion: 1 }),
       ),
     )

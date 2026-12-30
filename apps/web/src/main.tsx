@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { Toaster, toast } from 'sonner'
+import { Toaster } from 'sonner'
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -9,19 +9,18 @@ import {
   BookOpen,
   Boxes,
   ChartNoAxesCombined,
-  Check,
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
   CodeXml,
-  Copy,
   PanelLeft,
   ShoppingCart,
   Store as Shop,
   Truck,
   X,
 } from 'lucide-react'
-import { client, staff, read, date, type Staff } from './api'
+import { client, auth, read, date, type Session } from './api'
+import { SignIn, Account } from './auth'
 import { Store, Modal, Empty, useAction, useStore } from './shared/ui'
 import { Inventory } from './inventory'
 import { Counts } from './counts'
@@ -44,84 +43,62 @@ const pages = [
 ] as const
 const slug = (title: string) => title.toLowerCase().replaceAll(' ', '-')
 function App() {
-  const [session, setSession] = useState<Awaited<ReturnType<typeof staff>>>()
-  const [error, setError] = useState('')
-  const [index, setIndex] = useState(0)
-  const load = (token?: string) =>
-    staff(token)
-      .then((s) => {
-        setSession(s)
-        setError(s.members.length || !token ? '' : 'Token not recognized.')
-      })
-      .catch((e) => setError(e.message))
-  useEffect(() => {
-    void load()
-  }, [])
-  const actor = session?.members[index]
+  const [session, setSession] = useState<Session>()
+  const [offline, setOffline] = useState(false)
+  const id = session?.staff?.id
+  const role = session?.staff?.role
   const cache = useMemo(
     () =>
       new QueryClient({
         defaultOptions: { queries: { staleTime: 15000, retry: false, refetchOnWindowFocus: true } },
       }),
-    [actor],
+    [id, role],
   )
-  if (!actor)
+  useEffect(() => {
+    let active = true
+    async function refresh() {
+      try {
+        const next = await auth('session')
+        if (active) {
+          setSession(next)
+          setOffline(false)
+        }
+      } catch {
+        if (active) setOffline(true)
+      }
+    }
+    const expired = () => setSession((prev) => (prev ? { ...prev, staff: null } : prev))
+    if (!session) void refresh()
+    window.addEventListener('focus', refresh)
+    window.addEventListener('session-expired', expired)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('session-expired', expired)
+    }
+  }, [id, !!session])
+  if (!session)
     return (
       <main className="login">
-        <form
-          className="panel stack"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void load(String(new FormData(e.currentTarget).get('token')).trim())
-          }}
-        >
-          <h1>Shelfwise</h1>
-          {session && (
-            <>
-              <label>
-                Local staff token
-                <input type="password" name="token" required />
-              </label>
-              <button className="btn primary">Open workspace</button>
-            </>
-          )}
-          <p>
-            {error ||
-              (!session
-                ? 'Loading your bookstore…'
-                : 'Use the current token for your role. The server terminal shows the token or the file that contains it.')}
-          </p>
-          {session && !session.temporary && (
-            <p>
-              For local PostgreSQL, open <code>.local/private/staff-tokens.txt</code> in your
-              project. Tokens change after each server restart.
-            </p>
-          )}
-        </form>
+        {offline ? (
+          <button className="btn" onClick={() => location.reload()}>
+            Connection failed. Retry
+          </button>
+        ) : (
+          'Loading your bookstore…'
+        )}
       </main>
     )
+  if (!session.staff) return <SignIn update={setSession} temporary={session.temporary} />
   return (
     <QueryClientProvider client={cache}>
-      <Store.Provider value={{ actor, api: client(actor) }}>
-        <Workspace
-          key={actor.id}
-          members={session.members}
-          temporary={session.temporary}
-          switchTo={setIndex}
-        />
+      <Store.Provider value={{ actor: session.staff, api: client() }}>
+        <Workspace key={id + '-' + role} temporary={session.temporary} update={setSession} />
       </Store.Provider>
     </QueryClientProvider>
   )
 }
-function Workspace({
-  members,
-  temporary,
-  switchTo,
-}: {
-  members: Staff[]
-  temporary: boolean
-  switchTo: (index: number) => void
-}) {
+function Workspace({ temporary, update }: { temporary: boolean; update: (s: Session) => void }) {
   const { api, actor } = useStore()
   const { act, busy } = useAction()
   const [hash, navigate] = useState(location.hash)
@@ -257,41 +234,7 @@ function Workspace({
       </main>
       {modal === 'account' && (
         <Modal title="Staff account" close={() => show('')}>
-          <div className="stack">
-            <p>
-              {temporary
-                ? 'This demo resets when the server stops.'
-                : 'Connected to PostgreSQL. Your records persist across restarts.'}
-            </p>
-            {members.map((m, i) => (
-              <button
-                className="person"
-                key={m.id}
-                onClick={() => {
-                  show('')
-                  switchTo(i)
-                }}
-              >
-                <b className="avatar">{m.name[0]}</b>
-                {m.name} · {m.role}
-                {m.id === actor.id && <Check className="ml-auto" />}
-              </button>
-            ))}
-            <button
-              className="btn"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(actor.token)
-                  toast.success('Local API token copied')
-                } catch {
-                  toast.error('Clipboard unavailable. Use the server terminal.')
-                }
-              }}
-            >
-              <Copy />
-              Copy local API token
-            </button>
-          </div>
+          <Account actor={actor} update={update} close={() => show('')} />
         </Modal>
       )}
       {modal === 'notifications' && (
